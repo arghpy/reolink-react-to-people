@@ -176,21 +176,20 @@ if __name__ == "__main__":
             SAVE_IMAGE = f"{SAVE_IMAGE_PATH}/{SAVE_IMAGE_NAME}"
 
             img = app.integrations.reolink.get_snapshot(ARGS["CAMERA_ARG"], reolink_token)
-            if img is not None:
+            if img is None:
+                app.utils.logger.eprint(f"Failed to save snapshot to {SAVE_IMAGE}")
+            else:
                 compressed_img = app.integrations.ntfy.compress_for_ntfy(img)
                 with open(SAVE_IMAGE, "wb") as f:
                     f.write(compressed_img)
                 app.utils.logger.iprint(f"Saved snapshot to {SAVE_IMAGE}")
-            else:
-                app.utils.logger.eprint(f"Failed to save snapshot to {SAVE_IMAGE}")
-
-            try:
-                # Sent on the docker network to container
-                app.integrations.ntfy.send_ntfy(
-                    "http://ntfy", ARGS["NTFY_TAG_ARG"],
-                    "Person detected", "",
-                    SAVE_IMAGE, "detection.jpeg",
-                )
-                app.utils.logger.iprint("Successfully sent ntfy")
-            except requests.exceptions.HTTPError:
-                app.utils.logger.eprint("Failed to send ntfy")
+                try:
+                    # Sent on the docker network to container
+                    app.integrations.ntfy.send_ntfy(
+                        "http://ntfy", ARGS["NTFY_TAG_ARG"],
+                        f"{app.integrations.webhook.alert_type} detected", "",
+                        SAVE_IMAGE, "detection.jpeg",
+                    )
+                    app.utils.logger.iprint("Successfully sent ntfy")
+                except requests.exceptions.HTTPError:
+                    app.utils.logger.eprint("Failed to send ntfy")
